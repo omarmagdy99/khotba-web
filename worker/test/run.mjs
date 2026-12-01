@@ -1836,6 +1836,24 @@ function getNextFriday(now = new Date()) {
       const currentSched = await api({ action: 'getSchedule', token, date: fridayDate });
       assert(currentSched.ok, 'weekly schedule remains readable and valid');
     }),
+    test('addNew inserts missing mosques only and leaves existing rows untouched', async () => {
+      const date = addDays(fridayDate, 42);
+      assert((await api({ action: 'generateDate', token, date })).ok, 'generate');
+      // صف فاضي لمسجد له خطيب ثابت: fill بيملّيه، addNew لازم يسيبه
+      assert((await api({ action: 'saveSchedule', token, date, changes: [{ mosqueId: 'M001', khatibId: '' }] })).ok, 'clear M001');
+      const before = (await api({ action: 'getSchedule', token, date })).data.rows;
+      assert(before.find(r => r.mosqueId === 'M001').khatibId === '', 'M001 is empty before addNew');
+      assert((await api({ action: 'createMosque', token, name: 'مسجد العبدي التجريبي', mujawra: 'اختبار' })).ok, 'create mosque');
+      const added = await api({ action: 'regenerateDate', token, date, mode: 'addNew' });
+      assert(added.ok && added.data.addedMosques.length === 1 && added.data.filled === 0 && added.data.cleared === 0, 'only the new mosque added');
+      assert(added.data.rows.length === before.length + 1, 'one extra row');
+      for (const old of before) {
+        const now = added.data.rows.find(r => r.mosqueId === old.mosqueId);
+        assert(JSON.stringify(now) === JSON.stringify(old), 'existing row untouched: ' + old.mosqueId);
+      }
+      const again = await api({ action: 'regenerateDate', token, date, mode: 'addNew' });
+      assert(again.ok && again.data.addedMosques.length === 0 && again.data.rows.length === before.length + 1, 'repeat press is a no-op');
+    }),
     test('Mosque manager account, schedule, Telegram linking, reset and admin reset', async () => {
       const phone = '01033334444';
       const otherPhone = '01033335555';

@@ -264,7 +264,8 @@ export async function generateDate_(db, user, b) {
 
 export async function regenerateDate_(db, user, b) {
   const date = b.date;
-  const mode = b.mode === 'reset' ? 'reset' : 'fill';
+  // addNew: يضيف المساجد الناقصة بس، من غير ما يلمس أي صف موجود (للتوزيع اللي اتبعت خلاص)
+  const mode = b.mode === 'reset' || b.mode === 'addNew' ? b.mode : 'fill';
   if (!isIsoDate_(date)) return err_('BAD_REQUEST', 'تاريخ غير صحيح');
 
   const existingRows = await all(db, 'SELECT * FROM assignments WHERE date = ?', date);
@@ -319,14 +320,14 @@ export async function regenerateDate_(db, user, b) {
 
       const newId = `${date}_${m.id}`;
       stmts.push(db.prepare(`
-        INSERT INTO assignments (id, date, mosque_id, khatib_id, status, date_type, label, updated_by, updated_at)
+        INSERT OR IGNORE INTO assignments (id, date, mosque_id, khatib_id, status, date_type, label, updated_by, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).bind(newId, date, m.id, assign, 'unassigned', dateType, label, user.username, now));
       added.push(`${m.name} ${m.mujawra}`);
       continue;
     }
 
-    if (!pk || cur.khatib_id) continue;
+    if (mode === 'addNew' || !pk || cur.khatib_id) continue;
     if (taken.has(pk)) {
       skipped.push(`${m.name} ${m.mujawra}`);
       continue;

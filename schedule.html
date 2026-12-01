@@ -494,6 +494,7 @@ function isValidIsoDate(str) {
             '<option value="confirmed">مؤكد</option><option value="excused">معتذر</option>' +
             '<option value="empty">بدون خطيب</option></select>' +
           '<span style="flex:1"></span>' +
+          (canEdit() ? '<button type="button" class="btn btn-sm btn-plain" id="addMosquesBtn" title="يضيف المساجد الجديدة بس من غير ما يغيّر أي توزيع موجود">➕ تحديث المساجد</button>' : '') +
           (canEdit() ? '<button class="btn btn-sm btn-plain" id="regenBtn" title="يضيف المساجد الجديدة ويملّي الفاضي بالخطيب الثابت">🔄 إعادة التوليد</button>' : '') +
           '<button type="button" class="btn btn-sm btn-plain" id="statusReportBtn">📊 تقرير الحالات</button>' +
           '<button class="btn btn-sm btn-plain" id="pdfBtn">📄 استخراج PDF</button>' +
@@ -1279,6 +1280,8 @@ function isValidIsoDate(str) {
         var data = getExportData();
         exportTableWord(data.title, data.headers, data.rows, 'توزيع-' + state.date);
       };
+      var addBtn = el('addMosquesBtn');
+      if (addBtn) addBtn.onclick = function () { return addNewMosques(this); };
       var regenBtn = el('regenBtn');
       if (regenBtn) regenBtn.onclick = function () {
         if (_reviewInProgress) return;
@@ -1291,6 +1294,57 @@ function isValidIsoDate(str) {
         updateStickyBar();
         applyFilters();
       };
+    }
+
+    // ── المساجد الجديدة ──────────────────────────────────────
+
+    /** يضيف للتاريخ المساجد اللي اتعملت بعد التوليد، من غير ما يلمس أي صف موجود. */
+    async function addNewMosques(button) {
+      if (_reviewInProgress) return;
+      button.disabled = true;
+      var date = state.date;
+      try {
+        if (hasUnsavedChanges()) await flushAutosave();
+        if (Object.keys(state.dirty).length) {
+          toast('احفظ تعديلاتك الأول أو ارجع عنها', 'warn');
+          return;
+        }
+        var d = await api('regenerateDate', { date: date, mode: 'addNew' });
+        // المسجد الجديد ممكن مايكونش في القائمة المحمّلة عندنا
+        state.refPromise = loadReference();
+        await ensureReference();
+        await refreshLoadCounts();
+        if (state.date !== date) return;
+        // لو المستخدم عدّل صف أثناء التحميل، منرميش تعديله ولا نرسم نسخة أقدم منه
+        var fresh, before;
+        do {
+          if (hasUnsavedChanges()) await flushAutosave();
+          if (Object.keys(state.dirty).length) {
+            toast('المساجد اتضافت. خلّص التعديلات المعلقة وحدّث الصفحة عشان تظهر', 'warn');
+            return;
+          }
+          before = state.version;
+          fresh = await api('getSchedule', { date: date });
+          if (state.date !== date) return;
+        } while (hasUnsavedChanges() || state.version !== before);
+        state.rows = fresh.rows;
+        state.version = fresh.version;
+
+        var html = d.addedMosques.length
+          ? 'اتضاف ' + d.addedMosques.length + ' مسجد جديد: ' + esc(d.addedMosques.join('، '))
+          : 'مفيش مساجد جديدة — كل المساجد موجودة في التوزيع';
+        if (d.skipped && d.skipped.length) {
+          html += '<div style="margin-top:6px;font-size:.88em;color:var(--warn)">' +
+                  'خطيبها الثابت كان محجوز في مكان تاني، فسيبناها فاضية: ' +
+                  esc(d.skipped.join('، ')) + '</div>';
+        }
+        el('dateNotice').innerHTML = '<div class="notice notice-info">' + html + '</div>';
+        render();
+      } catch (e) {
+        toast(e.message, 'err');
+      } finally {
+        button.disabled = false;
+      }
     }
 
     // ── إعادة التوليد ────────────────────────────────────────
