@@ -1984,6 +1984,24 @@ function getNextFriday(now = new Date()) {
       assert((await api({ action: 'listMosqueDetails', token: manager })).error?.code === 'UNAUTHENTICATED', 'manager token is not staff token');
       assert((await api({ action: 'mosqueGetSchedule', token: manager })).data.mosques[0].detailsStatus === 'submitted', 'dashboard status');
 
+      // الخطيب المكلف يرى رابط الموقع فقط
+      const sermon = currentSermonDate_();
+      await api({ action: 'generateDate', token, date: sermon });
+      // خطيب جديد: K001 سجّل رقمه القومي في اختبار سابق فلا يدخل بالمحمول
+      const khatibId = (await api({ action: 'createKhatib', token, name: 'خطيب الموقع', phone: '01077778888' })).data.id;
+      assert((await api({ action: 'saveSchedule', token, date: sermon, changes: [{ mosqueId: 'M001', khatibId }] })).ok, 'assign preacher');
+      d1Query("DELETE FROM login_attempts");
+      const preacher = (await api({ action: 'khatibLogin', phone: '01077778888' })).data?.token;
+      assert(preacher, 'preacher login');
+      const mine = async () => (await api({ action: 'khatibGetSchedule', token: preacher })).data.assignment;
+      assert((await mine()).mapUrl === '', 'no link without a location');
+      assert((await api({ action: 'saveMosqueDetails', token, mosqueId: 'M001', version: 4, details: { ...sides, mapLink: 'https://maps.app.goo.gl/abc' } })).ok, 'save link');
+      assert((await mine()).mapUrl === 'https://maps.app.goo.gl/abc', 'pasted link shown');
+      assert((await api({ action: 'saveMosqueDetails', token, mosqueId: 'M001', version: 5, details: { ...sides, lat: 29.8, lng: 31.3, mapLink: 'https://maps.app.goo.gl/abc' } })).ok, 'save point');
+      const assignment = await mine();
+      assert(assignment.mapUrl === 'https://www.google.com/maps?q=29.8,31.3', 'captured point wins');
+      assert(!JSON.stringify(assignment).includes('boundaryEast'), 'no other details leak');
+
       // نقل المسجد لمسؤول آخر يقطع وصول القديم حتى لو عنده مسجد تاني
       assert((await set('M002', 'مسجد التقوى', 'مجاورة 2', phone)).ok, 'second mosque');
       assert((await set('M001', 'مسجد النور', 'مجاورة 1', stranger)).ok, 'move M001');

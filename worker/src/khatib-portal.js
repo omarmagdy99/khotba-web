@@ -171,6 +171,13 @@ export async function khatibWhoami_(db, b) {
   return ok_({ khatib });
 }
 
+/** رابط خرائط جوجل من آخر حفظ لبيانات المسجد، أو فارغ. */
+function mapUrl_(detailsJson) {
+  const d = detailsJson ? JSON.parse(detailsJson) : {};
+  if (d.lat != null && d.lng != null) return `https://www.google.com/maps?q=${d.lat},${d.lng}`;
+  return d.mapLink || '';
+}
+
 /**
  * جلب تفاصيل الخطبة أو السؤال عن الجاهزية للخطيب الحالي
  */
@@ -190,9 +197,11 @@ export async function khatibGetSchedule_(db, b) {
   const assignment = await one(db, `
     SELECT
       a.id, a.date, a.status, a.date_type, a.label, a.updated_at,
-      m.id AS mosque_id, m.name AS mosque_name, m.mujawra, m.address AS mosque_address, m.sort_order
+      m.id AS mosque_id, m.name AS mosque_name, m.mujawra, m.address AS mosque_address, m.sort_order,
+      d.draft AS mosque_details
     FROM assignments a
     JOIN mosques m ON a.mosque_id = m.id
+    LEFT JOIN mosque_details d ON d.mosque_id = m.id
     WHERE a.date = ? AND a.khatib_id = ?
   `, targetDate, khatib.id);
 
@@ -237,6 +246,8 @@ export async function khatibGetSchedule_(db, b) {
       mosqueName: assignment.mosque_name,
       mujawra: assignment.mujawra,
       address: assignment.mosque_address,
+      // الموقع فقط من بيانات المسجد؛ باقي الاستمارة لا يخرج للخطيب
+      mapUrl: mapUrl_(assignment.mosque_details),
       sortOrder: assignment.sort_order,
       label: assignment.label,
       excuseRequest: excuseRequest ? {
