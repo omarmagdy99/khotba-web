@@ -1918,7 +1918,6 @@ function getNextFriday(now = new Date()) {
       assert((await api({ action: 'mosqueConfirmReset', phone, code: '000000', password: 'newmanager1' })).error?.code === 'BAD_CODE', 'wrong reset code');
       const reset = await api({ action: 'mosqueConfirmReset', phone, code, password: 'newmanager1' });
       assert(reset.ok, 'correct reset code');
-      assert((await api({ action: 'mosqueGetDetails', token: reset.data.token, mosqueId: 'M001' })).ok, 'Telegram reset verifies the manager');
       assert((await api({ action: 'mosqueWhoami', token: login.data.token })).error?.code === 'UNAUTHENTICATED', 'old session killed');
       assert((await api({ action: 'mosqueConfirmReset', phone, code, password: 'newmanager2' })).error?.code === 'BAD_CODE', 'code single use');
       assert((await api({ action: 'resetMosquePassword', token, phone })).ok, 'admin reset');
@@ -1939,7 +1938,7 @@ function getNextFriday(now = new Date()) {
       assert((await api({ action: 'updateMosque', token, id: 'M002', name: 'مسجد التقوى', mujawra: 'مجاورة 2', managerPhone: '' })).ok, 'remove manager from second mosque');
       assert((await api({ action: 'mosqueWhoami', token: setup.data.token })).error?.code === 'UNAUTHENTICATED', 'session stops when no active mosque has phone');
     }),
-    test('Mosque details: verification, ownership, draft/submit, conflicts and roles', async () => {
+    test('Mosque details: first login, ownership, draft/submit, conflicts and roles', async () => {
       const phone = '01044445555';
       const stranger = '01044446666';
       d1Query("DELETE FROM login_attempts WHERE key LIKE 'mp:%'"); // previous test exhausts the IP limit
@@ -1947,15 +1946,10 @@ function getNextFriday(now = new Date()) {
       assert((await set('M001', 'مسجد النور', 'مجاورة 1', phone)).ok, 'assign M001');
       assert((await set('M003', 'مسجد الإيمان', 'مجاورة 3', stranger)).ok, 'assign M003');
 
-      // أول دخول ذاتي: يدخل البوابة لكن لا يفتح الاستمارة
+      // أول دخول: يختار كلمة السر بنفسه ويفتح الاستمارة مباشرة
       const self = await api({ action: 'mosqueSetPassword', phone, password: 'selfpass12' });
       assert(self.ok, 'self setup');
-      assert((await api({ action: 'mosqueGetDetails', token: self.data.token, mosqueId: 'M001' })).error?.code === 'NOT_VERIFIED', 'unverified cannot read');
-      assert((await api({ action: 'mosqueSaveDetails', token: self.data.token, mosqueId: 'M001', version: 0, details: {} })).error?.code === 'NOT_VERIFIED', 'unverified cannot write');
-
-      const temp = await api({ action: 'resetMosquePassword', token, phone, temporary: true });
-      assert((await api({ action: 'listMosques', token })).data.mosques.find(m => m.id === 'M001').managerVerified === true, 'admin sees verified');
-      const manager = (await api({ action: 'mosqueLogin', phone, password: temp.data.temporaryPassword })).data.token;
+      const manager = (await api({ action: 'mosqueLogin', phone, password: 'selfpass12' })).data.token;
       const empty = await api({ action: 'mosqueGetDetails', token: manager, mosqueId: 'M001' });
       assert(empty.ok && empty.data.status === 'none' && empty.data.version === 0, 'starts empty');
       assert((await api({ action: 'mosqueGetDetails', token: manager, mosqueId: 'M003' })).error?.code === 'NOT_FOUND', 'cannot read other mosque');
@@ -1994,9 +1988,8 @@ function getNextFriday(now = new Date()) {
       assert((await set('M002', 'مسجد التقوى', 'مجاورة 2', phone)).ok, 'second mosque');
       assert((await set('M001', 'مسجد النور', 'مجاورة 1', stranger)).ok, 'move M001');
       assert((await api({ action: 'mosqueGetDetails', token: manager, mosqueId: 'M001' })).error?.code === 'NOT_FOUND', 'old manager loses access');
-      assert((await api({ action: 'resetMosquePassword', token, phone })).ok, 'plain reset');
-      const again = await api({ action: 'mosqueSetPassword', phone, password: 'selfpass34' });
-      assert((await api({ action: 'mosqueGetDetails', token: again.data.token, mosqueId: 'M002' })).error?.code === 'NOT_VERIFIED', 'plain reset removes verification');
+      assert((await api({ action: 'resetMosquePassword', token, phone })).ok, 'admin reset');
+      assert((await api({ action: 'mosqueGetDetails', token: manager, mosqueId: 'M002' })).error?.code === 'UNAUTHENTICATED', 'admin reset ends access');
       for (const [id, name, mujawra] of [['M001', 'مسجد النور', 'مجاورة 1'], ['M002', 'مسجد التقوى', 'مجاورة 2'], ['M003', 'مسجد الإيمان', 'مجاورة 3']]) {
         await set(id, name, mujawra, '');
       }

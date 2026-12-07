@@ -1,6 +1,6 @@
 -- Mosque survey filled by mosque managers. Apply once to each region database.
--- verified_at: set only when the phone owner was proven (admin-issued temporary
--- password, or Telegram reset). Existing accounts start unverified.
+-- verified_at: no longer read or written (the verification gate was removed on
+-- 2026-12-07 at the owner's request). Kept because this migration is applied.
 ALTER TABLE mosque_accounts ADD COLUMN verified_at TEXT;
 
 CREATE TABLE IF NOT EXISTS mosque_details (

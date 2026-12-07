@@ -182,7 +182,7 @@ export async function mosqueConfirmReset_(db, env, b, request) {
   const newHash = await hashPasswordPbkdf2(b.password, newSalt, PBKDF2_ITERATIONS, env.PEPPER);
   const now = nowIso_();
   await batch(db, [
-    db.prepare('UPDATE mosque_accounts SET password_hash = ?, salt = ?, updated_at = ?, verified_at = ? WHERE phone = ?').bind(newHash, newSalt, now, now, phone),
+    db.prepare('UPDATE mosque_accounts SET password_hash = ?, salt = ?, updated_at = ? WHERE phone = ?').bind(newHash, newSalt, now, phone),
     db.prepare('DELETE FROM mosque_sessions WHERE phone = ?').bind(phone),
     db.prepare('DELETE FROM mosque_reset_codes WHERE phone = ?').bind(phone)
   ]);
@@ -214,11 +214,10 @@ export async function resetMosquePassword_(db, env, b) {
     const hash = await hashPasswordPbkdf2(password, salt, PBKDF2_ITERATIONS, env.PEPPER);
     const now = nowIso_();
     await batch(db, [
-      db.prepare(`INSERT INTO mosque_accounts (phone, password_hash, salt, created_at, updated_at, verified_at)
-        VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT(phone) DO UPDATE SET password_hash = excluded.password_hash, salt = excluded.salt,
-          updated_at = excluded.updated_at, verified_at = excluded.verified_at`)
-        .bind(phone, hash, salt, now, now, now),
+      db.prepare(`INSERT INTO mosque_accounts (phone, password_hash, salt, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(phone) DO UPDATE SET password_hash = excluded.password_hash, salt = excluded.salt, updated_at = excluded.updated_at`)
+        .bind(phone, hash, salt, now, now),
       db.prepare('DELETE FROM mosque_sessions WHERE phone = ?').bind(phone),
       db.prepare('DELETE FROM mosque_reset_codes WHERE phone = ?').bind(phone)
     ]);
@@ -245,7 +244,7 @@ export async function resetMosquePassword_(db, env, b) {
     return ok_(result);
   }
   await batch(db, [
-    db.prepare('UPDATE mosque_accounts SET password_hash = NULL, salt = NULL, verified_at = NULL, updated_at = ? WHERE phone = ?').bind(nowIso_(), phone),
+    db.prepare('UPDATE mosque_accounts SET password_hash = NULL, salt = NULL, updated_at = ? WHERE phone = ?').bind(nowIso_(), phone),
     db.prepare('DELETE FROM mosque_sessions WHERE phone = ?').bind(phone),
     db.prepare('DELETE FROM mosque_reset_codes WHERE phone = ?').bind(phone)
   ]);

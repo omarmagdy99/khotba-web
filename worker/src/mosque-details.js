@@ -141,15 +141,11 @@ async function save(db, mosqueId, b, actor) {
   return ok_(view(await rowFor(db, mosqueId)));
 }
 
-// ─────────── مسؤول المسجد: مساجده فقط، وبعد تأكيد هويته
+// ─────────── مسؤول المسجد: مساجده فقط
 
 async function managerMosque(db, b) {
   const phone = await mosqueAuth_(db, b.token);
   if (!phone) return { error: err_('UNAUTHENTICATED', 'الجلسة غير صالحة') };
-  const account = await one(db, 'SELECT verified_at FROM mosque_accounts WHERE phone = ?', phone);
-  if (!account?.verified_at) {
-    return { error: err_('NOT_VERIFIED', 'علشان تملأ بيانات المسجد، اطلب من الإدارة «كلمة مرور مؤقتة» وسجّل الدخول بيها.') };
-  }
   const mosque = await one(db, 'SELECT id, name, mujawra, address FROM mosques WHERE id = ? AND active = 1 AND manager_phone = ?',
     String(b.mosqueId || ''), phone);
   if (!mosque) return { error: err_('NOT_FOUND', 'المسجد غير مرتبط برقمك') };

@@ -825,8 +825,7 @@
         window.scrollTo(0, 0);
       } catch (err) {
         if (err.code === 'UNAUTHENTICATED') return sessionEnded();
-        if (err.code === 'NOT_VERIFIED') window.alert(err.message);
-        else toast(err.message || 'تعذّر فتح بيانات المسجد', 'err');
+        toast(err.message || 'تعذّر فتح بيانات المسجد', 'err');
       }
     };
 
