@@ -570,6 +570,7 @@ async function exportTableWord(title, headers, rows, filename, layout) {
     var BorderStyle = docx.BorderStyle;
     var AlignmentType = docx.AlignmentType;
     var weekly = layout === 'weekly-statement';
+    var wide = layout === 'wide';
     var columnWidths = [425, 1900, 2125, 2050, 1175, 1650, 1450];
 
     function paragraph(text, alignment, size, bold, after) {
@@ -605,7 +606,7 @@ async function exportTableWord(title, headers, rows, filename, layout) {
       children: headers.map(function (h, colIdx) {
         return new TableCell({
           width: weekly ? { size: columnWidths[colIdx], type: WidthType.DXA } : undefined,
-          children: [paragraph(h, AlignmentType.CENTER, weekly ? 22 : 24, true, weekly ? 0 : undefined)]
+          children: [paragraph(h, AlignmentType.CENTER, weekly ? 22 : wide ? 16 : 24, true, weekly ? 0 : undefined)]
         });
       })
     });
@@ -617,7 +618,7 @@ async function exportTableWord(title, headers, rows, filename, layout) {
           return new TableCell({
             width: weekly ? { size: columnWidths[colIdx], type: WidthType.DXA } : undefined,
             children: [paragraph(c, weekly || colIdx === 1 ? AlignmentType.CENTER : AlignmentType.RIGHT,
-              weekly ? 20 : 22, undefined, weekly ? 0 : undefined)]
+              weekly ? 20 : wide ? 14 : 22, undefined, weekly ? 0 : undefined)]
           });
         })
       });
@@ -644,6 +645,9 @@ async function exportTableWord(title, headers, rows, filename, layout) {
       sections: [{
         properties: weekly ? { page: {
           size: { width: 11906, height: 16838 },
+          margin: { top: 565, bottom: 565, left: 565, right: 565 }
+        } } : wide ? { page: {
+          size: { width: 11906, height: 16838, orientation: docx.PageOrientation.LANDSCAPE },
           margin: { top: 565, bottom: 565, left: 565, right: 565 }
         } } : undefined,
         children: heading.concat(table)
@@ -725,6 +729,9 @@ function renderNav(active) {
     ['khatib-schedule.html', '📋 جدول خطيب'],
     ['publish.html', '📢 النشر'],
   ];
+  if (canEdit()) {
+    links.splice(2, 0, ['mosque-details.html', '📋 بيانات المساجد']);
+  }
   if (isAdmin()) {
     links.push(['users.html', '👥 المستخدمين']);
   }

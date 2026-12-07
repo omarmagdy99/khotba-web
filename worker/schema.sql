@@ -144,7 +144,8 @@ CREATE TABLE IF NOT EXISTS mosque_accounts (
   salt TEXT,
   telegram_chat_id TEXT,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  verified_at TEXT
 );
 CREATE TABLE IF NOT EXISTS mosque_sessions (
   token TEXT PRIMARY KEY,
@@ -157,4 +158,16 @@ CREATE TABLE IF NOT EXISTS mosque_reset_codes (
   code_hash TEXT NOT NULL,
   expires_at TEXT NOT NULL,
   attempts INTEGER NOT NULL DEFAULT 0
+);
+
+-- Mosque survey (draft = last save, submitted = last handed-in copy)
+CREATE TABLE IF NOT EXISTS mosque_details (
+  mosque_id TEXT PRIMARY KEY REFERENCES mosques(id) ON DELETE CASCADE,
+  draft TEXT NOT NULL,
+  submitted TEXT,
+  version INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL,
+  updated_by TEXT NOT NULL,
+  submitted_at TEXT,
+  submitted_by TEXT
 );

@@ -107,6 +107,7 @@ function portal(region = '15may', options = {}) {
 
   vm.runInContext(fs.readFileSync(path.join(root, 'config.js'), 'utf8'), context);
   vm.runInContext(fs.readFileSync(path.join(root, 'assets/app.js'), 'utf8'), context);
+  vm.runInContext(fs.readFileSync(path.join(root, 'assets/mosque-details.js'), 'utf8'), context);
   const html = fs.readFileSync(path.join(root, 'mosque-portal.html'), 'utf8');
   const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)].filter(m => m[1].trim());
   const script = scripts.at(-1)[1];

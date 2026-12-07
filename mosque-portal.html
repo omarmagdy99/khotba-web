@@ -296,12 +296,30 @@
         </div>
       </div>
     </div>
+
+    <!-- 7. استمارة بيانات المسجد -->
+    <div id="detailsSection" style="display: none;">
+      <div class="portal-card">
+        <button type="button" class="btn btn-plain btn-sm mb-3" id="detailsBackBtn">← رجوع</button>
+        <h2 id="detailsTitle" style="font-size:1.2em;color:var(--navy)"></h2>
+        <p id="detailsStatus" class="text-muted"></p>
+        <form id="detailsForm" novalidate>
+          <div id="detailsFields"></div>
+          <div id="detailsError" class="notice notice-err" style="display:none" role="alert"></div>
+          <div class="d-grid gap-2" id="detailsActions">
+            <button type="button" class="btn btn-plain" id="detailsSaveBtn">💾 حفظ وأكمل بعدين</button>
+            <button type="button" class="btn btn-ok" id="detailsSubmitBtn">✅ تسليم البيانات للإدارة</button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast"></div>
 
   <script src="config.js"></script>
   <script src="assets/app.js"></script>
+  <script src="assets/mosque-details.js"></script>
   <script>
     var currentPhone = '';
     var mosqueTokenKey = 'awqaf_mosque_token_' + REGION_ID;
@@ -312,7 +330,7 @@
     }
 
     function hideAllSections() {
-      ['phoneSection', 'setupSection', 'passwordSection', 'forgotSection', 'resetSection', 'dashboardSection'].forEach(function (id) {
+      ['phoneSection', 'setupSection', 'passwordSection', 'forgotSection', 'resetSection', 'dashboardSection', 'detailsSection'].forEach(function (id) {
         var s = el(id);
         if (s) s.style.display = 'none';
       });
@@ -772,10 +790,92 @@
             ) : '') +
             khatibSection +
           '</div>' +
+          '<div class="d-flex align-items-center justify-content-between flex-wrap gap-2">' +
+            '<span>بيانات المسجد: ' + mosqueStatusBadge(m.detailsStatus) + '</span>' +
+            '<button type="button" class="btn" onclick="openDetails(\'' + esc(m.mosqueId) + '\')">📋 بيانات المسجد</button>' +
+          '</div>' +
         '</div>';
       }).join('');
 
       container.innerHTML = html;
+    }
+
+    // ─────────────────────────────────────────── 7. بيانات المسجد
+    var detailsForm = null;
+    var detailsMosqueId = '';
+    var detailsVersion = 0;
+
+    function showDetailsStatus(data) {
+      var s = MOSQUE_DETAILS_STATUS[data.status] || MOSQUE_DETAILS_STATUS.none;
+      el('detailsStatus').textContent = 'الحالة: ' + s.label +
+        (data.status === 'changed' ? ' — اضغط «تسليم» علشان التعديل يوصل للإدارة' : '');
+    }
+
+    window.openDetails = async function (mosqueId) {
+      try {
+        var data = await api('mosqueGetDetails', { token: currentToken, mosqueId: mosqueId });
+        detailsMosqueId = mosqueId;
+        detailsVersion = data.version;
+        hideAllSections();
+        hideError('detailsError');
+        el('detailsSection').style.display = 'block';
+        el('detailsTitle').textContent = '🕌 ' + data.mosque.name + ' — ' + (data.mosque.mujawra || '');
+        showDetailsStatus(data);
+        detailsForm = createMosqueDetailsForm(el('detailsFields'), data.details);
+        window.scrollTo(0, 0);
+      } catch (err) {
+        if (err.code === 'UNAUTHENTICATED') return sessionEnded();
+        if (err.code === 'NOT_VERIFIED') window.alert(err.message);
+        else toast(err.message || 'تعذّر فتح بيانات المسجد', 'err');
+      }
+    };
+
+    function sessionEnded() {
+      localStorage.removeItem(mosqueTokenKey);
+      currentToken = '';
+      currentPhone = '';
+      detailsForm = null;
+      showPhoneSection();
+    }
+
+    async function saveDetails(submit) {
+      hideError('detailsError');
+      el('detailsSaveBtn').disabled = el('detailsSubmitBtn').disabled = true;
+      try {
+        var data = await api('mosqueSaveDetails', {
+          token: currentToken, mosqueId: detailsMosqueId, version: detailsVersion,
+          details: detailsForm.read(), submit: submit
+        });
+        detailsVersion = data.version;
+        detailsForm.markSaved();
+        showDetailsStatus(data);
+        toast(submit ? 'تم تسليم البيانات للإدارة' : 'اتحفظ. تقدر تكمل في أي وقت', 'ok');
+        if (submit) closeDetails();
+      } catch (err) {
+        if (err.code === 'UNAUTHENTICATED') return sessionEnded();
+        showError('detailsError', err.message || 'لم يتم الحفظ. حاول تاني.');
+      } finally {
+        el('detailsSaveBtn').disabled = el('detailsSubmitBtn').disabled = false;
+      }
+    }
+
+    function closeDetails() {
+      detailsForm = null;
+      showDashboard();
+    }
+
+    function flushOrConfirm() {
+      return !detailsForm || !detailsForm.isDirty() || window.confirm('فيه تعديلات لم تُحفظ. تخرج من غير حفظ؟');
+    }
+
+    el('detailsForm').addEventListener('submit', function (ev) { ev.preventDefault(); });
+    el('detailsSaveBtn').addEventListener('click', function () { saveDetails(false); });
+    el('detailsSubmitBtn').addEventListener('click', function () { saveDetails(true); });
+    el('detailsBackBtn').addEventListener('click', function () { if (flushOrConfirm()) closeDetails(); });
+    if (window.addEventListener) {
+      window.addEventListener('beforeunload', function (ev) {
+        if (detailsForm && detailsForm.isDirty()) { ev.preventDefault(); ev.returnValue = ''; }
+      });
     }
   </script>
 </body>

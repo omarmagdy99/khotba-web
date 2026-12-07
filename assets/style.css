@@ -403,3 +403,9 @@ h1 {
 .khatib-filters button { padding: 5px 9px; border: 1px solid #cbd5e1; border-radius: 16px; background: #fff; color: #334155; font: inherit; font-size: .82em; cursor: pointer; }
 .khatib-filters button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
 .khatib-filters button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* ── استمارة بيانات المسجد ── */
+.md-section { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 2px; margin-bottom: 14px; min-width: 0; }
+.md-section legend { float: none; width: auto; font-size: 1em; font-weight: 700; color: var(--navy); padding: 0 8px; margin: 0; }
+.md-annex { border: 1px dashed var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; display: grid; gap: 10px; }
+.md-section [hidden] { display: none !important; }

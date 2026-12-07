@@ -91,6 +91,7 @@
       <h2 id="temporaryPasswordTitle">كلمة مرور مؤقتة</h2>
       <div id="temporaryPasswordConfirm">
         <p>سيتم استبدال كلمة المرور الحالية وإلغاء الجلسات النشطة لهذا الرقم.</p>
+        <p><strong>تأكد من شخص المسؤول أولاً:</strong> الدخول بهذه الكلمة يسمح له بتعبئة بيانات المسجد.</p>
         <label><input type="checkbox" id="sendTemporaryTelegram"> إرسالها للمسؤول على تيليجرام</label>
         <div id="temporaryTelegramHint" class="hint"></div>
         <div class="modal-actions">
@@ -258,6 +259,9 @@
           } else {
             badges.push('<span class="badge badge-off" style="font-size:0.75em">تيليجرام غير مربوط</span>');
           }
+          badges.push(m.managerVerified
+            ? '<span class="badge badge-volunteer" style="font-size:0.75em">هوية مؤكدة</span>'
+            : '<span class="badge badge-off" style="font-size:0.75em" title="أصدر له كلمة مرور مؤقتة بعد التأكد من شخصه">هوية غير مؤكدة</span>');
           var resetBtn = '';
           if (canEdit()) {
             resetBtn = '<button type="button" class="btn btn-sm btn-plain" style="font-size:0.75em;padding:2px 8px;margin-top:4px" onclick="resetManagerPassword(\'' + esc(phone) + '\')">' +

@@ -26,12 +26,16 @@ import {
   mosquePhoneCheck_, mosqueSetPassword_, mosqueLogin_, mosqueWhoami_, mosqueLogout_,
   mosqueGetSchedule_, mosqueRequestReset_, mosqueConfirmReset_, resetMosquePassword_, telegramWebhook_
 } from './mosque-portal.js';
+import { mosqueGetDetails_, mosqueSaveDetails_, listMosqueDetails_, saveMosqueDetails_ } from './mosque-details.js';
 
-const SCRIPT_VERSION = '2026-11-24';
+const SCRIPT_VERSION = '2026-12-07';
 
 const PRIVATE_IDENTITY_ACTIONS = new Set([
   'khatibLogin', 'issueKhatibIdentityCode', 'khatibSubmitNationalId', 'saveKhatibNationalId', 'weeklyNationalIds', 'getKhatibPrivateDetails'
 ]);
+
+// ردود فيها أسماء مستغلي الملحقات: ممنوع تتخزن
+const MOSQUE_DETAILS_ACTIONS = new Set(['mosqueGetDetails', 'mosqueSaveDetails', 'listMosqueDetails', 'saveMosqueDetails']);
 
 const KNOWN_ACTIONS = [
   'login', 'logout', 'whoami', 'changePassword',
@@ -46,6 +50,7 @@ const KNOWN_ACTIONS = [
   'mosquePhoneCheck', 'mosqueSetPassword', 'mosqueLogin', 'mosqueWhoami', 'mosqueLogout',
   'mosqueGetSchedule', 'mosqueRequestReset', 'mosqueConfirmReset', 'resetMosquePassword',
   'listExcuseRequests', 'reviewExcuseRequest',
+  ...MOSQUE_DETAILS_ACTIONS,
 ];
 
 // أقل صلاحية مطلوبة لكل إجراء. أي إجراء مش مذكور هنا بيتعامل على إنه للمدير بس،
@@ -64,6 +69,7 @@ const ACTION_ROLE = {
   setPreferences: 'coordinator', generateDate: 'coordinator', regenerateDate: 'coordinator',
   saveSchedule: 'coordinator', publishRange: 'coordinator',
   listExcuseRequests: 'coordinator', reviewExcuseRequest: 'coordinator',
+  listMosqueDetails: 'coordinator', saveMosqueDetails: 'coordinator',
   listUsers: 'admin', createUser: 'admin', updateUser: 'admin', resetUserPassword: 'admin',
 };
 
@@ -147,7 +153,7 @@ export default {
         if (region === 'tebeen' && actionResult.error) {
           actionResult.error.message = actionResult.error.message.replace(/المجاورة/g, 'المنطقة');
         }
-        const headers = PRIVATE_IDENTITY_ACTIONS.has(body.action) ? { 'Cache-Control': 'no-store' } : {};
+        const headers = PRIVATE_IDENTITY_ACTIONS.has(body.action) || MOSQUE_DETAILS_ACTIONS.has(body.action) ? { 'Cache-Control': 'no-store' } : {};
         return jsonResponse(actionResult, 200, headers);
       }
 
@@ -174,6 +180,8 @@ async function route_(b, env, request, db, region) {
   if (a === 'mosqueWhoami') return await mosqueWhoami_(db, b);
   if (a === 'mosqueLogout') return await mosqueLogout_(db, b);
   if (a === 'mosqueGetSchedule') return await mosqueGetSchedule_(db, b);
+  if (a === 'mosqueGetDetails') return await mosqueGetDetails_(db, b);
+  if (a === 'mosqueSaveDetails') return await mosqueSaveDetails_(db, b);
   if (a === 'mosqueRequestReset') return await mosqueRequestReset_(db, env, b, request);
   if (a === 'mosqueConfirmReset') return await mosqueConfirmReset_(db, env, b, request);
 
@@ -210,6 +218,8 @@ async function route_(b, env, request, db, region) {
     case 'deactivateMosque':  return await deactivateMosque_(db, user, b.id);
     case 'reorderMosque':     return await reorderMosque_(db, b);
     case 'resetMosquePassword': return await resetMosquePassword_(db, env, b);
+    case 'listMosqueDetails': return await listMosqueDetails_(db);
+    case 'saveMosqueDetails': return await saveMosqueDetails_(db, user, b);
     case 'createKhatib':      return await saveKhatib_(db, user, b, true, env.KHATIB_ID_KEY, region);
     case 'updateKhatib':      return await saveKhatib_(db, user, b, false, env.KHATIB_ID_KEY, region);
     case 'deactivateKhatib':  return await deactivateKhatib_(db, user, b.id);

@@ -1918,6 +1918,7 @@ function getNextFriday(now = new Date()) {
       assert((await api({ action: 'mosqueConfirmReset', phone, code: '000000', password: 'newmanager1' })).error?.code === 'BAD_CODE', 'wrong reset code');
       const reset = await api({ action: 'mosqueConfirmReset', phone, code, password: 'newmanager1' });
       assert(reset.ok, 'correct reset code');
+      assert((await api({ action: 'mosqueGetDetails', token: reset.data.token, mosqueId: 'M001' })).ok, 'Telegram reset verifies the manager');
       assert((await api({ action: 'mosqueWhoami', token: login.data.token })).error?.code === 'UNAUTHENTICATED', 'old session killed');
       assert((await api({ action: 'mosqueConfirmReset', phone, code, password: 'newmanager2' })).error?.code === 'BAD_CODE', 'code single use');
       assert((await api({ action: 'resetMosquePassword', token, phone })).ok, 'admin reset');
@@ -1937,6 +1938,68 @@ function getNextFriday(now = new Date()) {
       assert((await api({ action: 'updateMosque', token, id: 'M001', name: 'مسجد النور', mujawra: 'مجاورة 1', managerPhone: '' })).ok, 'remove manager from first mosque');
       assert((await api({ action: 'updateMosque', token, id: 'M002', name: 'مسجد التقوى', mujawra: 'مجاورة 2', managerPhone: '' })).ok, 'remove manager from second mosque');
       assert((await api({ action: 'mosqueWhoami', token: setup.data.token })).error?.code === 'UNAUTHENTICATED', 'session stops when no active mosque has phone');
+    }),
+    test('Mosque details: verification, ownership, draft/submit, conflicts and roles', async () => {
+      const phone = '01044445555';
+      const stranger = '01044446666';
+      d1Query("DELETE FROM login_attempts WHERE key LIKE 'mp:%'"); // previous test exhausts the IP limit
+      const set = (id, name, mujawra, managerPhone) => api({ action: 'updateMosque', token, id, name, mujawra, managerPhone });
+      assert((await set('M001', 'مسجد النور', 'مجاورة 1', phone)).ok, 'assign M001');
+      assert((await set('M003', 'مسجد الإيمان', 'مجاورة 3', stranger)).ok, 'assign M003');
+
+      // أول دخول ذاتي: يدخل البوابة لكن لا يفتح الاستمارة
+      const self = await api({ action: 'mosqueSetPassword', phone, password: 'selfpass12' });
+      assert(self.ok, 'self setup');
+      assert((await api({ action: 'mosqueGetDetails', token: self.data.token, mosqueId: 'M001' })).error?.code === 'NOT_VERIFIED', 'unverified cannot read');
+      assert((await api({ action: 'mosqueSaveDetails', token: self.data.token, mosqueId: 'M001', version: 0, details: {} })).error?.code === 'NOT_VERIFIED', 'unverified cannot write');
+
+      const temp = await api({ action: 'resetMosquePassword', token, phone, temporary: true });
+      assert((await api({ action: 'listMosques', token })).data.mosques.find(m => m.id === 'M001').managerVerified === true, 'admin sees verified');
+      const manager = (await api({ action: 'mosqueLogin', phone, password: temp.data.temporaryPassword })).data.token;
+      const empty = await api({ action: 'mosqueGetDetails', token: manager, mosqueId: 'M001' });
+      assert(empty.ok && empty.data.status === 'none' && empty.data.version === 0, 'starts empty');
+      assert((await api({ action: 'mosqueGetDetails', token: manager, mosqueId: 'M003' })).error?.code === 'NOT_FOUND', 'cannot read other mosque');
+      assert((await api({ action: 'mosqueSaveDetails', token: manager, mosqueId: 'M003', version: 0, details: {} })).error?.code === 'NOT_FOUND', 'cannot write other mosque');
+
+      const save = (version, details, submit) => api({ action: 'mosqueSaveDetails', token: manager, mosqueId: 'M001', version, details, submit });
+      const draft = await save(0, { totalArea: '١٢٠٫٥', floors: '٣', hasAnnexes: true, annexes: [{ description: 'محل', closed: true, user: 'اسم' }] });
+      assert(draft.ok && draft.data.status === 'draft' && draft.data.version === 1, 'partial draft saved');
+      assert(draft.data.details.totalArea === 120.5 && draft.data.details.floors === 3, 'Arabic digits');
+      assert(draft.data.details.annexes[0].user === '', 'closed annex keeps no user name');
+      for (const bad of [{ totalArea: '-5' }, { floors: '1.5' }, { mapLink: 'https://evil.example/maps' }, { mapLink: 'javascript:alert(1)' }, { lat: 200, lng: 1 }]) {
+        assert((await save(1, bad)).error?.code === 'BAD_REQUEST', 'rejects ' + JSON.stringify(bad));
+      }
+      assert((await save(1, { boundaryEast: 'شارع' }, true)).error?.code === 'MISSING_REQUIRED', 'boundaries required on submit');
+      assert((await save(0, {})).error?.code === 'CONFLICT', 'second create conflicts');
+
+      const sides = { boundaryEast: 'شارع', boundaryWest: 'منزل', boundaryNorth: 'أرض', boundarySouth: 'مدرسة' };
+      const submitted = await save(1, { ...sides, mapLink: 'https://maps.app.goo.gl/abc', lat: 29.8, lng: 31.3, accuracy: 12 }, true);
+      assert(submitted.ok && submitted.data.status === 'submitted' && submitted.data.version === 2, 'submitted with only boundaries');
+      assert((await save(1, sides)).error?.code === 'CONFLICT', 'stale version rejected');
+      const changed = await save(2, { ...sides, boundaryEast: 'شارع جديد' });
+      assert(changed.data.status === 'changed' && changed.data.submitted.boundaryEast === 'شارع', 'submitted copy kept');
+
+      const listed = await api({ action: 'listMosqueDetails', token });
+      const row = listed.data.mosques.find(m => m.mosqueId === 'M001');
+      assert(row.status === 'changed' && row.updatedBy === 'manager:' + phone, 'staff list');
+      const staff = await api({ action: 'saveMosqueDetails', token, mosqueId: 'M001', version: 3, details: sides, submit: true });
+      assert(staff.ok && staff.data.status === 'submitted' && staff.data.updatedBy.startsWith('staff:'), 'staff submits on behalf');
+      const viewer = await api({ action: 'login', username: 'mosque_reset_viewer', password: 'viewerpass123' });
+      assert((await api({ action: 'listMosqueDetails', token: viewer.data.token })).error?.code === 'FORBIDDEN', 'viewer cannot list');
+      assert((await api({ action: 'saveMosqueDetails', token: viewer.data.token, mosqueId: 'M001', version: 4, details: sides })).error?.code === 'FORBIDDEN', 'viewer cannot save');
+      assert((await api({ action: 'listMosqueDetails', token: manager })).error?.code === 'UNAUTHENTICATED', 'manager token is not staff token');
+      assert((await api({ action: 'mosqueGetSchedule', token: manager })).data.mosques[0].detailsStatus === 'submitted', 'dashboard status');
+
+      // نقل المسجد لمسؤول آخر يقطع وصول القديم حتى لو عنده مسجد تاني
+      assert((await set('M002', 'مسجد التقوى', 'مجاورة 2', phone)).ok, 'second mosque');
+      assert((await set('M001', 'مسجد النور', 'مجاورة 1', stranger)).ok, 'move M001');
+      assert((await api({ action: 'mosqueGetDetails', token: manager, mosqueId: 'M001' })).error?.code === 'NOT_FOUND', 'old manager loses access');
+      assert((await api({ action: 'resetMosquePassword', token, phone })).ok, 'plain reset');
+      const again = await api({ action: 'mosqueSetPassword', phone, password: 'selfpass34' });
+      assert((await api({ action: 'mosqueGetDetails', token: again.data.token, mosqueId: 'M002' })).error?.code === 'NOT_VERIFIED', 'plain reset removes verification');
+      for (const [id, name, mujawra] of [['M001', 'مسجد النور', 'مجاورة 1'], ['M002', 'مسجد التقوى', 'مجاورة 2'], ['M003', 'مسجد الإيمان', 'مجاورة 3']]) {
+        await set(id, name, mujawra, '');
+      }
     }),
   ];
 

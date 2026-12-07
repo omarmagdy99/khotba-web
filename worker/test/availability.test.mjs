@@ -528,17 +528,17 @@ test('CRUD - Omitted availability preserves stored rule on old client updates on
 });
 
 // ════════════════════════════════════════════════════════════════════
-// 10. Chained migrations 0005–0009 on a populated legacy database
+// 10. Chained migrations 0005–0010 on a populated legacy database
 // ════════════════════════════════════════════════════════════════════
 
-test('MIGRATION CHAIN: 0005–0009 preserve legacy rows and converge on the fresh schema', () => {
+test('MIGRATION CHAIN: 0005–0010 preserve legacy rows and converge on the fresh schema', () => {
   const legacySchema = getLegacySchema().split('-- 11. طلبات مراجعة الاعتذار')[0]
     .replace(/\r?\n\s*manager_phone TEXT,/, '')
     .replace(/,\r?\n\s*occupation TEXT[^\r\n]*/, '')
     .replace(/CREATE TABLE IF NOT EXISTS khatib_identity \([\s\S]*?\r?\n\);/, '');
   const migrations = [
     '0005_excuse_requests.sql', '0006_khatib_availability.sql', '0007_mosque_portal.sql',
-    '0008_khatib_identity.sql', '0009_khatib_occupation.sql'
+    '0008_khatib_identity.sql', '0009_khatib_occupation.sql', '0010_mosque_details.sql'
   ]
     .map((f) => fs.readFileSync(path.join(rootDir, 'worker/migrations', f), 'utf8'));
   const dataTables = ['users', 'mosques', 'preferences', 'assignments', 'settings', 'khatib_readiness'];

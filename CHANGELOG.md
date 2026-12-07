@@ -4,6 +4,13 @@
 
 ---
 
+## 2026-12-07 — بيانات المساجد (لم تُنشر بعد)
+
+- استمارة بيانات لكل مسجد في بوابة المسؤول، وشاشة متابعة وتصدير (Word وCSV) للمنسق والمدير، كل إدارة لوحدها.
+- الاستمارة تفتح فقط بعد تأكيد هوية المسؤول: كلمة مرور مؤقتة من الإدارة، أو إعادة ضبط عبر تيليجرام.
+- **ترتيب النشر:** طبّق `worker/migrations/0010_mosque_details.sql` على قاعدتي 15 مايو والتبين **قبل** نشر الخادم، ثم الموقع.
+- ملاحظة: الفرع `codex/khatib-national-id-uniqueness` فيه ملف ترقيم 0010 آخر؛ يُعاد ترقيم أحدهما عند الدمج.
+
 ## [2026-10-25] — Mosque manager portal API
 
 Coordinators can now issue a one-time-view temporary manager password, optionally send it to a linked Telegram chat, and see delivery status; issuing it replaces the password and invalidates sessions.

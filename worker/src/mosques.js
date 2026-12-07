@@ -16,6 +16,7 @@ export function publicMosque_(m) {
     managerPhone: m.manager_phone || '',
     managerHasPassword: !!m.manager_password_hash,
     managerTelegramLinked: !!m.manager_telegram_chat_id,
+    managerVerified: !!m.manager_verified_at,
   };
 }
 
@@ -24,8 +25,8 @@ const MOSQUE_ORDER = 'sort_order IS NULL, sort_order ASC, id ASC';
 
 export async function listMosques_(db, includeInactive) {
   const sql = includeInactive
-    ? `SELECT m.*, a.password_hash AS manager_password_hash, a.telegram_chat_id AS manager_telegram_chat_id FROM mosques m LEFT JOIN mosque_accounts a ON a.phone = m.manager_phone ORDER BY m.active DESC, m.sort_order IS NULL, m.sort_order ASC, m.id ASC`
-    : `SELECT m.*, a.password_hash AS manager_password_hash, a.telegram_chat_id AS manager_telegram_chat_id FROM mosques m LEFT JOIN mosque_accounts a ON a.phone = m.manager_phone WHERE m.active = 1 ORDER BY m.sort_order IS NULL, m.sort_order ASC, m.id ASC`;
+    ? `SELECT m.*, a.password_hash AS manager_password_hash, a.telegram_chat_id AS manager_telegram_chat_id, a.verified_at AS manager_verified_at FROM mosques m LEFT JOIN mosque_accounts a ON a.phone = m.manager_phone ORDER BY m.active DESC, m.sort_order IS NULL, m.sort_order ASC, m.id ASC`
+    : `SELECT m.*, a.password_hash AS manager_password_hash, a.telegram_chat_id AS manager_telegram_chat_id, a.verified_at AS manager_verified_at FROM mosques m LEFT JOIN mosque_accounts a ON a.phone = m.manager_phone WHERE m.active = 1 ORDER BY m.sort_order IS NULL, m.sort_order ASC, m.id ASC`;
   const rows = await all(db, sql);
   return ok_({ mosques: rows.map(publicMosque_) });
 }

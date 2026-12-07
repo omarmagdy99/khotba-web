@@ -393,3 +393,15 @@ the mosque stays empty and its name comes back in `skipped` so the UI can say so
 leaving the gap unexplained.
 
 Returns the schedule plus `{ mode, addedMosques, filled, cleared, skipped }`.
+
+## بيانات المساجد
+
+| الإجراء | من | المدخلات |
+|---|---|---|
+| `mosqueGetDetails` | مسؤول مسجد مؤكد الهوية، لمسجده فقط | `token`, `mosqueId` |
+| `mosqueSaveDetails` | نفسه | `token`, `mosqueId`, `version`, `details`, `submit` |
+| `listMosqueDetails` | منسق أو مدير | `token` |
+| `saveMosqueDetails` | منسق أو مدير | `token`, `mosqueId`, `version`, `details`, `submit` |
+
+الحالات: `none`, `draft`, `submitted`, `changed`. التسليم يشترط الحدود الأربعة فقط.
+أخطاء إضافية: `NOT_VERIFIED`, `MISSING_REQUIRED`, `CONFLICT`.
